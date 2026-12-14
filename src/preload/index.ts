@@ -10,7 +10,9 @@ const electronAPI: ElectronAPI = {
   importBackup: () => ipcRenderer.invoke('board:import-backup'),
   listDailyTasks: () => ipcRenderer.invoke('daily:list'),
   addDailyTask: (text: string, date: string) => ipcRenderer.invoke('daily:add', text, date),
-  toggleDailyTask: (taskId: string, done: boolean) => ipcRenderer.invoke('daily:toggle', taskId, done)
+  addDailyTasks: (texts: string[], date: string) => ipcRenderer.invoke('daily:add-batch', texts, date),
+  toggleDailyTask: (taskId: string, done: boolean) => ipcRenderer.invoke('daily:toggle', taskId, done),
+  listDailyArchive: () => ipcRenderer.invoke('daily:archive')
 };
 
 contextBridge.exposeInMainWorld('electronAPI', electronAPI);

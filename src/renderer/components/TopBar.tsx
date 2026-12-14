@@ -2,6 +2,7 @@ import React from 'react';
 import {
   Download,
   Filter,
+  History,
   Kanban,
   ListChecks,
   Plus,
@@ -24,6 +25,7 @@ interface TopBarProps {
   onToggleAutostart: (enabled: boolean) => void;
   onAddClick: () => void;
   onQuickReminderClick: () => void;
+  onHistoryClick: () => void;
   onExportBackup: () => void;
   onImportBackup: () => void;
   statusMessage: string | null;
@@ -39,6 +41,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onToggleAutostart,
   onAddClick,
   onQuickReminderClick,
+  onHistoryClick,
   onExportBackup,
   onImportBackup,
   statusMessage
@@ -148,6 +151,11 @@ export const TopBar: React.FC<TopBarProps> = ({
         <button type="button" className="secondary-btn reminder-btn" onClick={onQuickReminderClick} title="Список завдань на сьогодні з галочками">
           <ListChecks size={14} />
           <span>На сьогодні</span>
+        </button>
+
+        <button type="button" className="secondary-btn reminder-btn" onClick={onHistoryClick} title="Історія виконаних завдань">
+          <History size={14} />
+          <span>Історія</span>
         </button>
 
         <button type="button" className="primary-btn" onClick={onAddClick}>

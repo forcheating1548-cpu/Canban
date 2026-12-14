@@ -11,16 +11,17 @@ let mainWindow: BrowserWindow | null = null;
 
 function createMainWindow(): void {
   mainWindow = new BrowserWindow({
-    width: 1460,
-    height: 880,
-    minWidth: 1060,
-    minHeight: 640,
+    width: 1920,
+    height: 1080,
     backgroundColor: '#0F1117',
     title: `Canban — Дошка робіт (v${APP_VERSION})`,
     autoHideMenuBar: true,
     resizable: false,
     minimizable: false,
     maximizable: false,
+    closable: false,
+    frame: false,
+    transparent: true,
     show: false,
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
@@ -121,6 +122,8 @@ function registerIpcHandlers(): void {
   });
 }
 
+let isShuttingDown = false;
+
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
@@ -144,9 +147,18 @@ if (!gotSingleInstanceLock) {
     });
   });
 
-  app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') {
-      app.quit();
+  // Вікно не можна закрити: закриваємо лише при вимкненні ПК (signout/shutdown)
+  app.on('before-quit', (event) => {
+    if (!isShuttingDown) {
+      event.preventDefault();
     }
+  });
+
+  app.on('will-quit', () => {
+    isShuttingDown = true;
+  });
+
+  app.on('window-all-closed', () => {
+    // Не закриваємо програму при закритті вікна
   });
 }

@@ -75,7 +75,9 @@ export interface ElectronAPI {
   importBackup: () => Promise<ImportBackupResult>;
   listDailyTasks: () => Promise<DailyTaskInfo[]>;
   addDailyTask: (text: string, date: string) => Promise<boolean>;
+  addDailyTasks: (texts: string[], date: string) => Promise<boolean>;
   toggleDailyTask: (taskId: string, done: boolean) => Promise<boolean>;
+  listDailyArchive: () => Promise<DailyTaskInfo[]>;
 }
 
 export const DEFAULT_COLUMNS: ColumnConfig[] = [

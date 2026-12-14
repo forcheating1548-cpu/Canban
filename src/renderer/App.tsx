@@ -13,6 +13,7 @@ import {
 import { ColumnId, TaskCard as TaskCardType } from '../shared/types';
 import { Column } from './components/Column';
 import { DailyTasksModal } from './components/DailyTasksModal';
+import { DailyHistoryModal } from './components/DailyHistoryModal';
 import { TaskCard } from './components/TaskCard';
 import { TaskModal } from './components/TaskModal';
 import { BoardFilterMode, TopBar } from './components/TopBar';
@@ -40,6 +41,7 @@ export const App: React.FC = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<TaskCardType | null>(null);
   const [dailyModalOpen, setDailyModalOpen] = useState(false);
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const sensors = useSensors(
@@ -113,12 +115,18 @@ export const App: React.FC = () => {
 
     const overColumn = board.columns.find((c) => c.id === overId);
     if (overColumn && draggedTask.columnId !== overColumn.id) {
+      if (overColumn.id === 'done') {
+        handleTaskMovedToDone(draggedTask);
+      }
       updateTask(draggedId, { columnId: overColumn.id });
       return;
     }
 
     const overTask = board.tasks.find((t) => t.id === overId);
     if (overTask && overTask.id !== draggedId && overTask.columnId !== draggedTask.columnId) {
+      if (overTask.columnId === 'done') {
+        handleTaskMovedToDone(draggedTask);
+      }
       updateTask(draggedId, { columnId: overTask.columnId });
     }
   };
@@ -141,6 +149,22 @@ export const App: React.FC = () => {
     if (overTask && overTask.id !== draggedId) {
       moveOrReorderTask(draggedId, overTask.columnId, overTask.id);
     }
+  };
+
+  // При перенесенні картки у "Завершено" автоматично створюємо
+  // три завдання "на сьогодні" з номером роботи (з поля "Назва")
+  const handleTaskMovedToDone = (task: TaskCardType) => {
+    if (!window.electronAPI) return;
+    const workNumber = task.title.trim();
+    const d = new Date();
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const texts = [
+      `Списати роботу № ${workNumber}`,
+      `Зробити розноску по роботі № ${workNumber}`,
+      `Відправити роботу № ${workNumber}`
+    ];
+    void window.electronAPI.addDailyTasks(texts, date);
+    showToast('Додано 3 завдання "на сьогодні"');
   };
 
   const handleExportBackup = async () => {
@@ -184,6 +208,7 @@ export const App: React.FC = () => {
           setModalOpen(true);
         }}
         onQuickReminderClick={() => setDailyModalOpen(true)}
+        onHistoryClick={() => setHistoryModalOpen(true)}
         onExportBackup={() => void handleExportBackup()}
         onImportBackup={() => void handleImportBackup()}
         statusMessage={statusMessage}
@@ -280,6 +305,10 @@ export const App: React.FC = () => {
             await window.electronAPI.toggleDailyTask(taskId, done);
           }
         }}
+      />
+      <DailyHistoryModal
+        open={historyModalOpen}
+        onClose={() => setHistoryModalOpen(false)}
       />
     </div>
   );

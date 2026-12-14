@@ -35,6 +35,29 @@ async function saveDaily(items: DailyTask[]): Promise<void> {
   await fs.writeFile(getDailyFilePath(), JSON.stringify(items, null, 2), 'utf-8');
 }
 
+function getArchiveFilePath(): string {
+  return path.join(app.getPath('userData'), 'canban-daily-archive.json');
+}
+
+async function archiveDailyTasks(items: DailyTask[]): Promise<void> {
+  try {
+    let archive: DailyTask[] = [];
+    try {
+      const content = await fs.readFile(getArchiveFilePath(), 'utf-8');
+      const parsed = JSON.parse(content);
+      if (Array.isArray(parsed)) archive = parsed;
+    } catch {
+      archive = [];
+    }
+    archive.push(...items);
+    const dir = path.dirname(getArchiveFilePath());
+    await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(getArchiveFilePath(), JSON.stringify(archive, null, 2), 'utf-8');
+  } catch {
+    // Якщо архівувати не вийшло — не ламаємо основний потік
+  }
+}
+
 function todayISO(): string {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -182,7 +205,7 @@ function buildPopupHtml(tasksJson: string): string {
 
 async function checkDaily(): Promise<void> {
   const today = todayISO();
-  const items = await loadDaily();
+  let items = await loadDaily();
 
   // Перенос невиконаних завдань з минулих днів на сьогодні
   let changed = false;
@@ -192,6 +215,15 @@ async function checkDaily(): Promise<void> {
       changed = true;
     }
   }
+
+  // Виконані завдання минулих днів прибираємо зі списку (архівуємо в окремий файл)
+  const archived = items.filter((t) => t.done && t.date < today);
+  if (archived.length > 0) {
+    await archiveDailyTasks(archived);
+    items = items.filter((t) => !(t.done && t.date < today));
+    changed = true;
+  }
+
   if (changed) {
     await saveDaily(items);
   }
@@ -218,8 +250,9 @@ function scheduleCheck(): void {
 export function registerDailyHandlers(): void {
   ipcMain.handle('daily:list', async () => {
     const today = todayISO();
-    const items = await loadDaily();
-    // Перенос невиконаних на сьогодні при відкритті списку
+    let items = await loadDaily();
+
+    // Перенос невиконаних на сьогодні + архівація виконаних минулих днів
     let changed = false;
     for (const item of items) {
       if (!item.done && item.date < today) {
@@ -227,7 +260,14 @@ export function registerDailyHandlers(): void {
         changed = true;
       }
     }
+    const archived = items.filter((t) => t.done && t.date < today);
+    if (archived.length > 0) {
+      await archiveDailyTasks(archived);
+      items = items.filter((t) => !(t.done && t.date < today));
+      changed = true;
+    }
     if (changed) await saveDaily(items);
+
     return items.filter((t) => t.date === today);
   });
 
@@ -243,6 +283,22 @@ export function registerDailyHandlers(): void {
     return true;
   });
 
+  ipcMain.handle('daily:add-batch', async (_event, texts: string[], date: string) => {
+    if (!Array.isArray(texts) || texts.length === 0) return true;
+    const items = await loadDaily();
+    const now = Date.now();
+    texts.forEach((text, idx) => {
+      items.push({
+        id: `${now}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+        text: String(text).trim(),
+        date,
+        done: false
+      });
+    });
+    await saveDaily(items);
+    return true;
+  });
+
   ipcMain.handle('daily:toggle', async (_event, taskId: string, done: boolean) => {
     const items = await loadDaily();
     const item = items.find((t) => t.id === taskId);
@@ -251,6 +307,22 @@ export function registerDailyHandlers(): void {
       await saveDaily(items);
     }
     return true;
+  });
+
+  ipcMain.handle('daily:archive', async () => {
+    try {
+      const content = await fs.readFile(getArchiveFilePath(), 'utf-8');
+      const parsed = JSON.parse(content);
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter(
+          (t): t is DailyTask =>
+            Boolean(t && typeof t.id === 'string' && typeof t.text === 'string' && typeof t.date === 'string')
+        )
+        .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+    } catch {
+      return [];
+    }
   });
 
   scheduleCheck();
